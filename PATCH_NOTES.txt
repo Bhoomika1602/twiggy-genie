@@ -1,0 +1,23 @@
+Twiggy Genie M6 evaluator patch
+
+Files:
+  scripts/evaluate_intents.py
+  scripts/test_evaluate_intents.py
+
+Scope:
+- Evaluator-only changes. Does not modify agent.py, the prompt, frontend, backend guardrails, or order logic.
+- Offline tests only; no Gemini/Groq calls were made.
+
+Additional hardening applied during review:
+- Stop the evaluation immediately if any provider-unavailable error remains after the optional rate-limit retry.
+- Require a whole-word allergen match in refusal checks (so "eggplant" does not satisfy an "egg" allergy refusal).
+
+Verification against the previously uploaded Twiggy Genie v1 dataset:
+- Python compile check: passed.
+- Offline tests: 17 passed.
+
+Important dataset/guardrail mismatch:
+- Intent 5 has budget=400 but asks for 10 Paneer Biryanis and expects the >₹2,000 confirmation step.
+- The order preview budget guardrail can reject this cart before it reaches high-value confirmation. Expect an unverified budget-blocked result unless the dataset or evaluation policy is deliberately reconciled. Do not weaken the production budget guardrail just to make this intent pass.
+
+Apply by extracting this ZIP into the project root, allowing it to replace only the two files under scripts. Keep a backup of the existing evaluator first.
