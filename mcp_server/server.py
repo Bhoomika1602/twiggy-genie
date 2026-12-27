@@ -1,17 +1,26 @@
 import os
 from contextvars import ContextVar
-from mcp.server.transport_security import TransportSecuritySettings
+
 import httpx
 from pydantic import BaseModel
 from mcp.server.fastmcp import FastMCP, Context
-
+from mcp.server.transport_security import TransportSecuritySettings
 # Commerce API configuration
 API_BASE_URL = os.getenv(
     "TWIGGY_API_BASE_URL",
     "http://127.0.0.1:8000",
 ).rstrip("/")
 
-mcp = FastMCP("Twiggy Genie")
+mcp = FastMCP(
+    "Twiggy Genie",
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[
+            "twiggy-genie-mcp-hlrj.onrender.com",
+            "twiggy-genie-mcp-hlrj.onrender.com:*",
+        ],
+    ),
+)
 # Typed MCP output schemas
 
 class RestaurantOutput(BaseModel):
@@ -363,16 +372,7 @@ async def cancel_order(ctx: Context, order_id: str) -> OrderOutput:
 if __name__ == "__main__":
     import uvicorn
 
-    security = TransportSecuritySettings(
-        allowed_hosts=[
-            "twiggy-genie-mcp-hlrj.onrender.com",
-            "twiggy-genie-mcp-hlrj.onrender.com:*",
-        ],
-    )
-    
-    app = AuthMiddleware(
-        mcp.streamable_http_app(transport_security=security)
-    )
+    app = AuthMiddleware(mcp.streamable_http_app())
 
     port = int(os.getenv("PORT", "8001"))
 
@@ -382,76 +382,3 @@ if __name__ == "__main__":
         port=port,
     )
 
-# Typed MCP output schemas
-
-class RestaurantOutput(BaseModel):
-    id: str
-    name: str
-    city: str
-    cuisine: str
-    description: str
-    lat: float
-    lng: float
-    rating: float
-    open_hours: str
-    is_open: bool
-    price_band: int
-
-
-class DishOutput(BaseModel):
-    id: str
-    restaurant_id: str
-    name: str
-    veg_type: str
-    jain_friendly: bool
-    spice_level: int
-    allergens: list[str]
-    price: int
-    prep_minutes: int
-    rating: float
-
-
-class CartItemOutput(BaseModel):
-    id: str
-    dish_id: str
-    quantity: int
-    dish_name: str
-    unit_price: int
-    total_price: int
-
-
-class CartOutput(BaseModel):
-    items: list[CartItemOutput]
-    subtotal: int
-    item_count: int
-
-
-class OrderPreviewItemOutput(BaseModel):
-    dish_id: str
-    dish_name: str
-    quantity: int
-    unit_price: int
-    total_price: int
-
-
-class OrderPreviewOutput(BaseModel):
-    confirmation_id: str
-    restaurant_name: str
-    items: list[OrderPreviewItemOutput]
-    subtotal: int
-    delivery_fee: int
-    total: int
-    eta_minutes: int
-    requires_confirmation: bool
-    expires_at: str
-
-
-class OrderOutput(BaseModel):
-    id: str
-    restaurant_id: str
-    status: str
-    subtotal: int
-    delivery_fee: int
-    total: int
-    delivery_address: str
-    eta_minutes: int
