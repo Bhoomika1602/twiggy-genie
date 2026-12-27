@@ -1,11 +1,11 @@
 
 import { useState } from 'react'
-
+import { API } from '../api'
 type Props = {
   onAuthenticated: (token: string) => void
 }
 
-const API = 'http://127.0.0.1:8000'
+
 
 export default function AuthScreen({ onAuthenticated }: Props) {
   const [mode, setMode] = useState<'login' | 'signup'>('login')
