@@ -11,7 +11,6 @@ import {
   MessageSquare,
   ShoppingBag,
   Send,
-  Sparkles,
   MapPin,
   Minus,
   Trash2,
@@ -20,11 +19,6 @@ import {
   LoaderCircle,
 } from 'lucide-react'
 
-const restaurants = [
-  { id: 'R001', name: 'Chaat Hub 1', cuisine: 'North Indian · Street Food', rating: '4.7', time: '35–45 min', price: '₹200–400', emoji: '🥘' },
-  { id: 'R031', name: 'Biryani Express 31', cuisine: 'Biryani · Indian', rating: '4.7', time: '30–40 min', price: '₹300–500', emoji: '🍛' },
-  { id: 'R073', name: 'Tadka Cafe 73', cuisine: 'Cafe · Indian', rating: '4.6', time: '25–35 min', price: '₹150–300', emoji: '🍲' },
-]
 
 type CartItem = {
   id: string
@@ -549,34 +543,6 @@ async function removeItem(id: string) {
             </div>
 
 
-            {/* Restaurant recommendations */}
-            <div className="mt-8">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-bold text-sm">Popular around Bengaluru</h3>
-                <span className="text-xs text-stone-400">Sample restaurants</span>
-              </div>
-              <div className="grid sm:grid-cols-3 gap-3">
-                {restaurants.map(restaurant => (
-                  <div key={restaurant.id} className="bg-white border border-stone-200 rounded-2xl p-4 hover:border-orange-300 transition">
-                    <div className="text-3xl mb-3">{restaurant.emoji}</div>
-                    <h4 className="font-semibold text-sm">{restaurant.name}</h4>
-                    <p className="text-xs text-stone-400 mt-1">{restaurant.cuisine}</p>
-                    <div className="flex items-center justify-between mt-4 text-xs">
-                      <span>⭐ {restaurant.rating}</span>
-                      <span className="text-stone-500">{restaurant.time}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Tool activity preview */}
-            <div className="mt-6 bg-white border border-stone-200 rounded-xl p-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-stone-600">
-                <Sparkles size={15} className="text-orange-500" /> MCP TOOL ACTIVITY
-              </div>
-              <p className="text-xs text-stone-400 mt-2">Tool activity will appear here when the AI connects to the MCP server.</p>
-            </div>
           </div>
         </div>
 
