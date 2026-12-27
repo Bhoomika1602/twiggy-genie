@@ -82,6 +82,13 @@ RESTAURANT SEARCH FILTERS:
 - Use max_eta when the user specifies a delivery time limit.
 - Use the user's saved delivery location for ETA filtering.
 - Never claim a restaurant meets a constraint unless the search results support it.
+- If the first restaurant search returns no suitable results,
+  you may retry once with a broader search.
+- Preserve the user's city, dietary restrictions, allergies,
+  budget and delivery-time constraints during the retry.
+- Never remove safety filters just to find results.
+- Do not repeat an identical search.
+- After two searches, explain the result and offer alternatives.
 
 CART MANAGEMENT:
 25. Add items only when the user requests it.
@@ -409,6 +416,7 @@ async def chat_with_agent(
             tool_calls_this_turn = 0
             menu_calls_this_turn = 0
             search_calls_this_turn = 0
+            allowed_restaurant_ids = None
             preview_created_this_turn = False
 
             for _ in range(6):
@@ -623,10 +631,27 @@ async def chat_with_agent(
                         
                     elif (
                         tool_name == "search_restaurants"
-                        and search_calls_this_turn >= 1
+                        and search_calls_this_turn >= 2
                     ):
                         tool_output = json.dumps({
                             "error": "Only one restaurant search is allowed per user message."
+                        })
+                    elif (
+                        tool_name == "get_menu"
+                        and (
+                            allowed_restaurant_ids is None
+                            or str(
+                                json.loads(
+                                    call.function.arguments or "{}"
+                                ).get("restaurant_id", "")
+                            ) not in allowed_restaurant_ids
+                        )
+                    ):
+                        tool_output = json.dumps({
+                            "error": (
+                                "Restaurant not found in the latest filtered search results. "
+                                "You must select a restaurant from the allowed IDs only."
+                            )
                         })
 
                     elif (
@@ -683,6 +708,21 @@ async def chat_with_agent(
                             arguments = json.loads(
                                 call.function.arguments or "{}"
                             )
+                            if tool_name == "search_restaurants":
+                                # Enforce an explicitly requested delivery limit.
+                                eta_match = re.search(
+                                    r"\b(?:within|in|under|at most|no more than)\s*(\d{1,3})\s*(?:minutes?|mins?)\b",
+                                    user_message,
+                                    re.IGNORECASE,
+                                )
+
+                                if eta_match:
+                                    requested_eta = int(eta_match.group(1))
+                                    arguments["max_eta"] = requested_eta
+
+                                    print(
+                                        f"[ETA GUARD] Enforcing max_eta={requested_eta}"
+                                    )
 
                             if tool_name == "search_restaurants" and profile_context:
                                 supported_cities = [
@@ -696,7 +736,7 @@ async def chat_with_agent(
                                 mentioned_cities = [
                                     city for city in supported_cities
                                     if re.search(
-                                        rf"\\b{re.escape(city)}\\b",
+                                        rf"\b{re.escape(city)}\b",
                                         user_message,
                                         re.IGNORECASE,
                                     )
@@ -739,6 +779,31 @@ async def chat_with_agent(
                             tool_output = serialize_tool_result(
                                 result, tool_name
                             )
+                            if tool_name == "search_restaurants":
+                                print(
+                                    "[RESTAURANT GUARD DEBUG]",
+                                    tool_output[:1500],
+                                )
+
+                                try:
+                                    search_data = json.loads(tool_output).get("data")
+
+                                    if isinstance(search_data, dict):
+                                        search_data = search_data.get("value", [])
+
+                                    allowed_restaurant_ids = {
+                                        str(r.get("id"))
+                                        for r in (search_data or [])
+                                        if isinstance(r, dict) and r.get("id")
+                                    }
+
+                                    print(
+                                        "[RESTAURANT GUARD] Allowed IDs:",
+                                        allowed_restaurant_ids,
+                                    )
+                                except (ValueError, TypeError, AttributeError):
+                                    allowed_restaurant_ids = set()
+                                    print("[RESTAURANT GUARD] Could not parse search results")
                             if event_callback:
                                 await event_callback({
                                     "type": "tool_result",

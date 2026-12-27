@@ -93,49 +93,70 @@ def search_restaurants(
         statement = statement.where(Restaurant.is_open == is_open)
 
     # A matching dish must satisfy both vegetarian and price filters.
-    if veg_only or max_price is not None:
-        dish_conditions = [Dish.restaurant_id == Restaurant.id]
+    
+    # Apply the authenticated user's dietary and allergen restrictions.
+    restaurants = db.scalars(
+        statement.order_by(Restaurant.rating.desc())
+    ).all()
 
-        if veg_only:
-            dish_conditions.append(Dish.veg_type == "veg")
+    restaurant_ids = [r.id for r in restaurants]
+    dishes = db.scalars(
+        select(Dish).where(Dish.restaurant_id.in_(restaurant_ids))
+    ).all() if restaurant_ids else []
 
-        if max_price is not None:
-            dish_conditions.append(Dish.price <= max_price)
+    diet = (current_user.diet or "").strip().lower()
+    user_allergens = {
+        str(a).strip().casefold()
+        for a in (current_user.allergens or [])
+    }
 
-        statement = statement.where(
-            exists(
-                select(Dish.id).where(*dish_conditions)
-            )
-        )
+    eligible_dishes = {}
 
-    statement = statement.order_by(
-        Restaurant.rating.desc()
-    )
+    for dish in dishes:
+        veg_type = (dish.veg_type or "").strip().lower()
 
-    restaurants = db.scalars(statement).all()
+        if diet == "veg" and veg_type != "veg":
+            continue
 
-    # ETA = fastest matching dish preparation time + distance-based travel.
+        if diet == "jain" and (
+            veg_type != "veg" or not dish.jain_friendly
+        ):
+            continue
+
+        if diet == "eggetarian" and veg_type == "nonveg":
+            continue
+
+        if veg_only and veg_type != "veg":
+            continue
+
+        if max_price is not None and dish.price > max_price:
+            continue
+
+        dish_allergens = {
+            str(a).strip().casefold()
+            for a in (dish.allergens or [])
+        }
+
+        if user_allergens.intersection(dish_allergens):
+            continue
+
+        eligible_dishes.setdefault(dish.restaurant_id, []).append(dish)
+
+    restaurants = [
+        restaurant
+        for restaurant in restaurants
+        if eligible_dishes.get(restaurant.id)
+    ]
+
+    # ETA = fastest eligible dish preparation time + travel time.
     if max_eta is not None:
         matching_restaurants = []
 
         for restaurant in restaurants:
-            dish_conditions = [Dish.restaurant_id == restaurant.id]
-
-            if veg_only:
-                dish_conditions.append(Dish.veg_type == "veg")
-
-            if max_price is not None:
-                dish_conditions.append(Dish.price <= max_price)
-
-            prep_time = db.scalar(
-                select(Dish.prep_minutes)
-                .where(*dish_conditions)
-                .order_by(Dish.prep_minutes.asc())
-                .limit(1)
+            prep_time = min(
+                dish.prep_minutes
+                for dish in eligible_dishes[restaurant.id]
             )
-
-            if prep_time is None:
-                continue
 
             travel_time = calculate_travel_minutes(
                 restaurant.lat,
@@ -143,6 +164,8 @@ def search_restaurants(
                 delivery_lat,
                 delivery_lng,
             )
+
+            restaurant.travel_minutes = travel_time
 
             if prep_time + travel_time <= max_eta:
                 matching_restaurants.append(restaurant)

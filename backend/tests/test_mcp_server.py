@@ -176,12 +176,30 @@ def test_search_restaurants_forwards_filters(monkeypatch):
 
 
 def test_get_menu_calls_correct_endpoint(monkeypatch):
-    calls = mock_api_request(monkeypatch)
+    calls = []
+
+    async def fake_request(ctx, method, endpoint, params=None, payload=None):
+        calls.append({
+            "method": method,
+            "endpoint": endpoint,
+            "params": params,
+            "payload": payload,
+        })
+
+        if endpoint.endswith("/menu"):
+            return []
+
+        if endpoint == "/api/eval/me":
+            return {"diet": "veg", "allergens": []}
+
+        raise AssertionError(f"Unexpected endpoint: {endpoint}")
+
+    monkeypatch.setattr(server, "api_request", fake_request)
 
     run(server.get_menu(None, "R001"))
 
     assert calls[0]["endpoint"] == "/api/restaurants/R001/menu"
-
+    assert calls[1]["endpoint"] == "/api/eval/me"
 
 def test_add_to_cart_sends_dish_and_quantity(monkeypatch):
     calls = mock_api_request(monkeypatch)
