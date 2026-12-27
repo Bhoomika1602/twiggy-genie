@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState, type FormEvent } from 'react'
 import DeliveryLocationPicker from './DeliveryLocationPicker'
+import { API } from '../api'
 
-const API = 'http://127.0.0.1:8000'
 
 type Profile = {
   email: string | null
