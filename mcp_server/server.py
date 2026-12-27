@@ -1,6 +1,6 @@
 import os
 from contextvars import ContextVar
-
+from mcp.server.transport_security import TransportSecuritySettings
 import httpx
 from pydantic import BaseModel
 from mcp.server.fastmcp import FastMCP, Context
@@ -363,7 +363,16 @@ async def cancel_order(ctx: Context, order_id: str) -> OrderOutput:
 if __name__ == "__main__":
     import uvicorn
 
-    app = AuthMiddleware(mcp.streamable_http_app())
+    security = TransportSecuritySettings(
+        allowed_hosts=[
+            "twiggy-genie-mcp-hlrj.onrender.com",
+            "twiggy-genie-mcp-hlrj.onrender.com:*",
+        ],
+    )
+    
+    app = AuthMiddleware(
+        mcp.streamable_http_app(transport_security=security)
+    )
 
     port = int(os.getenv("PORT", "8001"))
 
