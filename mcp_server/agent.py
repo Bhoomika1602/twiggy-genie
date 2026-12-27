@@ -14,7 +14,10 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
 
-MCP_URL = "http://127.0.0.1:8001/mcp"
+MCP_URL = os.getenv(
+    "MCP_SERVER_URL",
+    "http://127.0.0.1:8001/mcp",
+).rstrip("/")
 MODEL = "qwen/qwen3.8-27b"
 
 # Tools enabled for the Genie agent.
