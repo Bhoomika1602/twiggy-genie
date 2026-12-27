@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import AuthScreen from './components/AuthScreen'
+import { API } from './api'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import ProfilePanel from './components/ProfilePanel'
@@ -90,7 +91,7 @@ function App() {
 
   
   async function fetchCart(authToken: string) {
-    const response = await fetch('http://127.0.0.1:8000/api/cart', {
+    const response = await fetch(`${API}/api/cart`, {
       headers: {
         Authorization: `Bearer ${authToken}`,
       },
@@ -120,7 +121,7 @@ function App() {
 
   async function restoreSession() {
     try {
-      const response = await fetch('http://127.0.0.1:8000/api/profile', {
+      const response = await fetch(`${API}/api/profile`, {
         headers: {
           Authorization: `Bearer ${authToken}`,
         },
@@ -172,7 +173,7 @@ async function sendMessage() {
       const authToken = token
 
     const response = await fetch(
-      'http://127.0.0.1:8000/api/agent/chat',
+      `${API}/api/agent/chat`,
       {
         method: 'POST',
         headers: {
@@ -332,7 +333,7 @@ async function sendMessage() {
       }
 
       const response = await fetch(
-        `http://127.0.0.1:8000/api/cart/items/${id}`,
+        `${API}/api/cart/items/${id}`,
         {
           method: 'PATCH',
           headers: {
@@ -356,7 +357,7 @@ async function removeItem(id: string) {
 
   try {
     const response = await fetch(
-      `http://127.0.0.1:8000/api/cart/items/${id}`,
+      `${API}/api/cart/items/${id}`,
       {
         method: 'DELETE',
         headers: {
